@@ -2,214 +2,159 @@
 <html lang="de">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Namaz Anwesenheit – Lokal Amarat Hanau</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css" />
-  <meta name="theme-color" content="#0b3d2e" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lokal Amarat Hanau – Anwesenheit</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 12px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin: 12px 0; }
+    label { display:block; margin-top:10px; font-weight:600; }
+    select, input { width: 100%; padding: 10px; margin-top: 6px; border-radius: 10px; border:1px solid #ccc; }
+    button { padding: 12px 14px; border:0; border-radius: 12px; cursor:pointer; }
+    .row { display:flex; gap:10px; }
+    .row > div { flex:1; }
+    .ok { color: #0a7; }
+    .err { color: #c00; }
+    .top { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+    a { text-decoration:none; }
+  </style>
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand">
-      <div class="logo">🕌</div>
+
+  <div class="top">
+    <h2>Lokal Amarat Hanau</h2>
+    <div>
+      <a href="dashboard.html">📊 Dashboard</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Anwesenheit speichern</h3>
+
+    <label>Datum</label>
+    <input id="date" type="date" />
+
+    <label>Halqa</label>
+    <select id="halqa">
+      <option>Bait ul Wahid</option>
+      <option>Bait ul Wahid West</option>
+      <option>Bait ul Wahid Ost</option>
+    </select>
+
+    <label>Gruppe</label>
+    <select id="group">
+      <option>Khadim</option>
+      <option>Nasir</option>
+      <option>Tifl</option>
+      <option>Nanna Mujahid</option>
+      <option>Guest</option>
+    </select>
+
+    <label>Namaz</label>
+    <select id="namaz">
+      <option>Fajar</option>
+      <option>Sohar</option>
+      <option>Asar</option>
+      <option>Maghrib</option>
+      <option>Isha</option>
+    </select>
+
+    <div class="row">
       <div>
-        <div class="title">Namaz Anwesenheit</div>
-        <div class="subtitle">Lokal Amarat Hanau</div>
+        <label>Anzahl</label>
+        <input id="count" type="number" min="1" value="1" />
+      </div>
+      <div>
+        <label>Namaz Zeiten (Info)</label>
+        <input disabled value="Fajar 06:00 · Sohar 14:00 · Asar 14:00 · Maghrib 17:30 · Isha 19:15" />
       </div>
     </div>
 
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="entry" role="tab" aria-selected="true">Eingabe</button>
-      <button class="tab" data-tab="dashboard" role="tab" aria-selected="false">Dashboard</button>
-      <button class="tab" data-tab="export" role="tab" aria-selected="false">Export/Backup</button>
-      <button class="tab" data-tab="settings" role="tab" aria-selected="false">Einstellungen</button>
-    </nav>
-  </header>
+    <div style="margin-top:14px; display:flex; gap:10px;">
+      <button id="saveBtn" style="background:#111; color:#fff;">Speichern</button>
+      <button id="plusOneBtn" style="background:#eee;">+1</button>
+    </div>
 
-  <main class="container">
+    <p id="msg"></p>
+  </div>
 
-    <!-- STATUS TOAST -->
-    <div id="toast" class="toast" aria-live="polite" aria-atomic="true"></div>
+  <!-- Firebase (Modular SDK via CDN) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js";
+    import { getFirestore, addDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-auth.js";
 
-    <!-- ENTRY TAB -->
-    <section id="tab-entry" class="tab-panel active" role="tabpanel">
-      <div class="card">
-        <div class="card-title">Schnelle Eingabe</div>
+    // ✅ HIER firebaseConfig einsetzen (aus Firebase Console)
+    const firebaseConfig = {
+      // apiKey: "...",
+      // authDomain: "...",
+      // projectId: "...",
+      // ...
+    };
 
-        <div class="grid">
-          <div class="field">
-            <label for="entry-date">Datum</label>
-            <input id="entry-date" type="date" />
-          </div>
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
 
-          <div class="field">
-            <label for="entry-prayer">Gebet</label>
-            <select id="entry-prayer"></select>
-            <div class="hint" id="prayer-time-hint"></div>
-          </div>
+    const $ = (id) => document.getElementById(id);
+    const msg = (text, ok=true) => { $("msg").className = ok ? "ok" : "err"; $("msg").textContent = text; };
 
-          <div class="field">
-            <label for="entry-halqa">Halqa</label>
-            <select id="entry-halqa"></select>
-          </div>
+    // Standarddatum = heute
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth()+1).padStart(2,"0");
+    const dd = String(today.getDate()).padStart(2,"0");
+    $("date").value = `${yyyy}-${mm}-${dd}`;
 
-          <div class="field">
-            <label for="entry-tanzeem">Tanzeem</label>
-            <select id="entry-tanzeem"></select>
-          </div>
+    // Simple Login-Prompt, wenn nicht eingeloggt
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        const email = prompt("Login Email:");
+        const pass = prompt("Passwort:");
+        try {
+          await signInWithEmailAndPassword(auth, email, pass);
+          msg("Eingeloggt ✅");
+        } catch (e) {
+          msg("Login fehlgeschlagen: " + e.message, false);
+        }
+      } else {
+        msg("Bereit zum Speichern ✅");
+      }
+    });
 
-          <div class="field">
-            <label>Anzahl</label>
-            <div class="counter">
-              <button id="count-dec" class="btn btn-ghost" type="button">−</button>
-              <input id="entry-count" type="number" min="0" step="1" value="1" inputmode="numeric" />
-              <button id="count-inc" class="btn btn-ghost" type="button">+</button>
-            </div>
-            <div class="hint">Tipp: Du kannst auch direkt die Zahl tippen.</div>
-          </div>
-        </div>
+    $("plusOneBtn").addEventListener("click", () => {
+      $("count").value = String((Number($("count").value) || 0) + 1);
+    });
 
-        <div class="actions">
-          <button id="btn-save" class="btn btn-primary" type="button">💾 Speichern</button>
-          <button id="btn-undo" class="btn btn-ghost" type="button" title="Letzte Speicherung löschen">↩️ Undo</button>
-          <button id="btn-today" class="btn btn-ghost" type="button">📅 Heute</button>
-          <button id="btn-now" class="btn btn-ghost" type="button">⏱️ Aktuelles Gebet</button>
-        </div>
+    $("saveBtn").addEventListener("click", async () => {
+      const user = auth.currentUser;
+      if (!user) return msg("Nicht eingeloggt.", false);
 
-        <hr class="sep" />
+      const date = $("date").value; // "YYYY-MM-DD"
+      const halqa = $("halqa").value;
+      const group = $("group").value;
+      const namaz = $("namaz").value;
+      const count = Number($("count").value);
 
-        <div class="card-subtitle">Heute – Übersicht (Summe pro Halqa)</div>
-        <div id="today-summary" class="summary"></div>
-      </div>
+      if (!date || !halqa || !group || !namaz || !count || count < 1) {
+        return msg("Bitte alles korrekt ausfüllen (Anzahl >= 1).", false);
+      }
 
-      <div class="card">
-        <div class="card-title">Letzte Einträge</div>
-        <div id="recent-list" class="list"></div>
-      </div>
-    </section>
-
-    <!-- DASHBOARD TAB -->
-    <section id="tab-dashboard" class="tab-panel" role="tabpanel">
-      <div class="card">
-        <div class="card-title">Dashboard</div>
-
-        <div class="grid">
-          <div class="field">
-            <label for="dash-date">Datum</label>
-            <input id="dash-date" type="date" />
-          </div>
-
-          <div class="field">
-            <label for="dash-prayer">Gebet</label>
-            <select id="dash-prayer"></select>
-            <div class="hint" id="dash-prayer-time-hint"></div>
-          </div>
-
-          <div class="field">
-            <label for="dash-halqa">Halqa</label>
-            <select id="dash-halqa"></select>
-            <div class="hint">Optional: auf eine Halqa filtern</div>
-          </div>
-        </div>
-
-        <div class="actions">
-          <button id="btn-refresh" class="btn btn-primary" type="button">🔄 Aktualisieren</button>
-          <button id="btn-clear-filters" class="btn btn-ghost" type="button">🧹 Filter zurücksetzen</button>
-        </div>
-
-        <hr class="sep" />
-
-        <div class="card-subtitle">Summen je Halqa</div>
-        <div id="dash-summary" class="summary"></div>
-
-        <div class="card-subtitle">Details / Breakdown (klick auf eine Halqa-Karte)</div>
-        <div id="dash-breakdown" class="breakdown empty">
-          <div class="muted">Noch keine Halqa ausgewählt.</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Einträge (gefiltert)</div>
-        <div id="dash-entries" class="list"></div>
-      </div>
-    </section>
-
-    <!-- EXPORT TAB -->
-    <section id="tab-export" class="tab-panel" role="tabpanel">
-      <div class="card">
-        <div class="card-title">CSV Export</div>
-        <p class="muted">
-          Exportiert die Daten als CSV. Du kannst “Alle” exportieren oder die aktuellen Dashboard-Filter verwenden.
-        </p>
-
-        <div class="actions">
-          <button id="btn-export-all" class="btn btn-primary" type="button">⬇️ CSV Export (Alle)</button>
-          <button id="btn-export-filtered" class="btn btn-ghost" type="button">⬇️ CSV Export (Dashboard-Filter)</button>
-        </div>
-
-        <hr class="sep" />
-
-        <div class="card-title">Backup / Restore (JSON)</div>
-        <p class="muted">
-          Backup ist praktisch, wenn du Daten von einem iPad auf einen Laptop übertragen willst – ohne Cloud.
-        </p>
-        <div class="actions">
-          <button id="btn-backup" class="btn btn-primary" type="button">🧩 Backup exportieren (JSON)</button>
-          <label class="btn btn-ghost file-btn">
-            ♻️ Backup importieren (JSON)
-            <input id="backup-file" type="file" accept="application/json" />
-          </label>
-        </div>
-
-        <hr class="sep" />
-
-        <div class="card-title">Gefährlich</div>
-        <div class="actions">
-          <button id="btn-delete-all" class="btn btn-danger" type="button">🗑️ Alle Daten löschen</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- SETTINGS TAB -->
-    <section id="tab-settings" class="tab-panel" role="tabpanel">
-      <div class="card">
-        <div class="card-title">Stammdaten (Hanau)</div>
-        <div class="muted">
-          Aktuell fest hinterlegt. Wenn du später Admin-Edit willst, kann man das erweitern.
-        </div>
-
-        <div class="two-cols">
-          <div>
-            <div class="card-subtitle">Haqla (Halqas)</div>
-            <ul id="settings-halqa" class="bullets"></ul>
-          </div>
-          <div>
-            <div class="card-subtitle">Tanzeem</div>
-            <ul id="settings-tanzeem" class="bullets"></ul>
-          </div>
-        </div>
-
-        <div class="card-subtitle">Namaz Zeiten</div>
-        <div id="settings-prayers" class="prayers"></div>
-
-        <hr class="sep" />
-
-        <div class="card-title">PWA / Offline</div>
-        <div class="muted">
-          Auf iPad: “Teilen” → “Zum Home-Bildschirm”. Dann fühlt es sich wie eine App an.
-        </div>
-        <div class="actions">
-          <button id="btn-reload" class="btn btn-ghost" type="button">🔁 Seite neu laden</button>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <footer class="footer">
-    <div class="muted">Lokale Speicherung (IndexedDB). Keine Cloud. Version 1.0</div>
-  </footer>
-
-  <script src="app.js"></script>
+      try {
+        await addDoc(collection(db, "attendance"), {
+          date,
+          namaz,
+          halqa,
+          group,
+          count,
+          createdAt: serverTimestamp(),
+          createdBy: user.uid,
+        });
+        msg("Gespeichert ✅");
+        $("count").value = "1";
+      } catch (e) {
+        msg("Fehler beim Speichern: " + e.message, false);
+      }
+    });
+  </script>
 </body>
 </html>
