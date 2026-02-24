@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Namaz Anwesenheit – Lokal Amarat Hanau</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css" />
+  <meta name="theme-color" content="#0b3d2e" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="logo">🕌</div>
+      <div>
+        <div class="title">Namaz Anwesenheit</div>
+        <div class="subtitle">Lokal Amarat Hanau</div>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="entry" role="tab" aria-selected="true">Eingabe</button>
+      <button class="tab" data-tab="dashboard" role="tab" aria-selected="false">Dashboard</button>
+      <button class="tab" data-tab="export" role="tab" aria-selected="false">Export/Backup</button>
+      <button class="tab" data-tab="settings" role="tab" aria-selected="false">Einstellungen</button>
+    </nav>
+  </header>
+
+  <main class="container">
+
+    <!-- STATUS TOAST -->
+    <div id="toast" class="toast" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- ENTRY TAB -->
+    <section id="tab-entry" class="tab-panel active" role="tabpanel">
+      <div class="card">
+        <div class="card-title">Schnelle Eingabe</div>
+
+        <div class="grid">
+          <div class="field">
+            <label for="entry-date">Datum</label>
+            <input id="entry-date" type="date" />
+          </div>
+
+          <div class="field">
+            <label for="entry-prayer">Gebet</label>
+            <select id="entry-prayer"></select>
+            <div class="hint" id="prayer-time-hint"></div>
+          </div>
+
+          <div class="field">
+            <label for="entry-halqa">Halqa</label>
+            <select id="entry-halqa"></select>
+          </div>
+
+          <div class="field">
+            <label for="entry-tanzeem">Tanzeem</label>
+            <select id="entry-tanzeem"></select>
+          </div>
+
+          <div class="field">
+            <label>Anzahl</label>
+            <div class="counter">
+              <button id="count-dec" class="btn btn-ghost" type="button">−</button>
+              <input id="entry-count" type="number" min="0" step="1" value="1" inputmode="numeric" />
+              <button id="count-inc" class="btn btn-ghost" type="button">+</button>
+            </div>
+            <div class="hint">Tipp: Du kannst auch direkt die Zahl tippen.</div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="btn-save" class="btn btn-primary" type="button">💾 Speichern</button>
+          <button id="btn-undo" class="btn btn-ghost" type="button" title="Letzte Speicherung löschen">↩️ Undo</button>
+          <button id="btn-today" class="btn btn-ghost" type="button">📅 Heute</button>
+          <button id="btn-now" class="btn btn-ghost" type="button">⏱️ Aktuelles Gebet</button>
+        </div>
+
+        <hr class="sep" />
+
+        <div class="card-subtitle">Heute – Übersicht (Summe pro Halqa)</div>
+        <div id="today-summary" class="summary"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Letzte Einträge</div>
+        <div id="recent-list" class="list"></div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD TAB -->
+    <section id="tab-dashboard" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <div class="card-title">Dashboard</div>
+
+        <div class="grid">
+          <div class="field">
+            <label for="dash-date">Datum</label>
+            <input id="dash-date" type="date" />
+          </div>
+
+          <div class="field">
+            <label for="dash-prayer">Gebet</label>
+            <select id="dash-prayer"></select>
+            <div class="hint" id="dash-prayer-time-hint"></div>
+          </div>
+
+          <div class="field">
+            <label for="dash-halqa">Halqa</label>
+            <select id="dash-halqa"></select>
+            <div class="hint">Optional: auf eine Halqa filtern</div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="btn-refresh" class="btn btn-primary" type="button">🔄 Aktualisieren</button>
+          <button id="btn-clear-filters" class="btn btn-ghost" type="button">🧹 Filter zurücksetzen</button>
+        </div>
+
+        <hr class="sep" />
+
+        <div class="card-subtitle">Summen je Halqa</div>
+        <div id="dash-summary" class="summary"></div>
+
+        <div class="card-subtitle">Details / Breakdown (klick auf eine Halqa-Karte)</div>
+        <div id="dash-breakdown" class="breakdown empty">
+          <div class="muted">Noch keine Halqa ausgewählt.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Einträge (gefiltert)</div>
+        <div id="dash-entries" class="list"></div>
+      </div>
+    </section>
+
+    <!-- EXPORT TAB -->
+    <section id="tab-export" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <div class="card-title">CSV Export</div>
+        <p class="muted">
+          Exportiert die Daten als CSV. Du kannst “Alle” exportieren oder die aktuellen Dashboard-Filter verwenden.
+        </p>
+
+        <div class="actions">
+          <button id="btn-export-all" class="btn btn-primary" type="button">⬇️ CSV Export (Alle)</button>
+          <button id="btn-export-filtered" class="btn btn-ghost" type="button">⬇️ CSV Export (Dashboard-Filter)</button>
+        </div>
+
+        <hr class="sep" />
+
+        <div class="card-title">Backup / Restore (JSON)</div>
+        <p class="muted">
+          Backup ist praktisch, wenn du Daten von einem iPad auf einen Laptop übertragen willst – ohne Cloud.
+        </p>
+        <div class="actions">
+          <button id="btn-backup" class="btn btn-primary" type="button">🧩 Backup exportieren (JSON)</button>
+          <label class="btn btn-ghost file-btn">
+            ♻️ Backup importieren (JSON)
+            <input id="backup-file" type="file" accept="application/json" />
+          </label>
+        </div>
+
+        <hr class="sep" />
+
+        <div class="card-title">Gefährlich</div>
+        <div class="actions">
+          <button id="btn-delete-all" class="btn btn-danger" type="button">🗑️ Alle Daten löschen</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS TAB -->
+    <section id="tab-settings" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <div class="card-title">Stammdaten (Hanau)</div>
+        <div class="muted">
+          Aktuell fest hinterlegt. Wenn du später Admin-Edit willst, kann man das erweitern.
+        </div>
+
+        <div class="two-cols">
+          <div>
+            <div class="card-subtitle">Haqla (Halqas)</div>
+            <ul id="settings-halqa" class="bullets"></ul>
+          </div>
+          <div>
+            <div class="card-subtitle">Tanzeem</div>
+            <ul id="settings-tanzeem" class="bullets"></ul>
+          </div>
+        </div>
+
+        <div class="card-subtitle">Namaz Zeiten</div>
+        <div id="settings-prayers" class="prayers"></div>
+
+        <hr class="sep" />
+
+        <div class="card-title">PWA / Offline</div>
+        <div class="muted">
+          Auf iPad: “Teilen” → “Zum Home-Bildschirm”. Dann fühlt es sich wie eine App an.
+        </div>
+        <div class="actions">
+          <button id="btn-reload" class="btn btn-ghost" type="button">🔁 Seite neu laden</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="muted">Lokale Speicherung (IndexedDB). Keine Cloud. Version 1.0</div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
